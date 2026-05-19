@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --t-bg: #111111;
+    --t-card: #1a1a1a;
+    --t-card2: #222222;
+    --t-input: #222222;
+    --t-text: #f0f0f0;
+    --t-muted: #888888;
+    --t-hint: #555555;
+    --t-border: rgba(255,255,255,0.07);
+    --t-border2: rgba(255,255,255,0.14);
+    --t-accent: #E24B4A;
+    --t-accent-text: #fff;
+    --t-green: #22c55e;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--t-bg);
+    color: var(--t-text);
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    font-size: 14px;
+  }
+
+  input[type=number],
+  input[type=text],
+  select {
+    font-family: inherit;
+    font-size: 13px;
+    background: var(--t-input);
+    border: 1px solid var(--t-border2);
+    border-radius: 8px;
+    padding: 5px 8px;
+    color: var(--t-text);
+    width: 100%;
+    outline: none;
+  }
+
+  input[type=number] { text-align: center; }
+
+  input[type=number]::-webkit-inner-spin-button,
+  input[type=number]::-webkit-outer-spin-button { opacity: 1; }
+
+  input[type=color] {
+    width: 36px;
+    height: 28px;
+    padding: 2px;
+    border-radius: 6px;
+    border: 1px solid var(--t-border2);
+    background: var(--t-input);
+    cursor: pointer;
+  }
+
+  input:focus, select:focus {
+    border-color: var(--t-accent);
+  }
+}
