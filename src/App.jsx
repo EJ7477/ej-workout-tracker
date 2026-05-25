@@ -24,6 +24,8 @@ export default function App() {
   const [logs, setLogs] = useSyncedLogs(session);
   const [nextLoads, setNextLoads] = useSyncedNextLoads(session);
   const [progRules, setProgRules] = useLocalStorage('ej_prog', DEFAULT_PROG);
+  const [cycles, setCycles] = useLocalStorage('ej_cycles', [{ id: 'default', name: 'PPL Block 1', weeks: 8 }]);
+  const [activeCycleId, setActiveCycleId] = useLocalStorage('ej_active_cycle', 'default');
 
   const { themes, activeTheme, activeId: activeThemeId, selectTheme, updateAccent, resetTheme, initTheme } = useTheme();
 
@@ -51,7 +53,8 @@ export default function App() {
     return <LoginPage />;
   }
 
-  const block = activeWeek <= 4 ? 1 : 2;
+  const activeCycle = cycles.find(c => c.id === activeCycleId) || cycles[0] || { weeks: 8 };
+  const block = Math.ceil(activeWeek / 4);
   const activeWorkout = activeWid ? workouts.find(w => w.id === activeWid) : null;
 
   function handleSignOut() {
@@ -98,6 +101,7 @@ export default function App() {
             activeThemeId={activeThemeId}
             onSelect={setActiveWid}
             onWeekChange={setActiveWeek}
+            cycleWeeks={activeCycle.weeks}
           />
         )
       )}
@@ -113,7 +117,11 @@ export default function App() {
       )}
 
       {activeTab === 'planner' && (
-        <PlannerPage workouts={workouts} setWorkouts={setWorkouts} />
+        <PlannerPage
+          workouts={workouts} setWorkouts={setWorkouts}
+          cycles={cycles} setCycles={setCycles}
+          activeCycleId={activeCycleId} setActiveCycleId={setActiveCycleId}
+        />
       )}
 
       {activeTab === 'settings' && (

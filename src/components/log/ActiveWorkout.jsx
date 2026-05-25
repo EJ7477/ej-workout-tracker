@@ -5,7 +5,18 @@ import { calcSuggestedNext } from '../../utils/progressionEngine';
 import { DEFAULT_PROG } from '../../data/defaultProgression';
 import { WEEK1_SEED } from '../../data/week1Seed';
 
-function getPrevSetsFor(wid, exName, week, logs) {
+function getPrevSetsFor(wid, exName, week, logs, trackGlobal) {
+  if (trackGlobal) {
+    let bestWeek = 0, bestSets = null;
+    Object.entries(logs).forEach(([key, entry]) => {
+      if (!entry || !entry[exName]) return;
+      const m = key.match(/^w(\d+):/);
+      if (!m) return;
+      const pw = parseInt(m[1]);
+      if (pw < week && pw > bestWeek) { bestWeek = pw; bestSets = entry[exName]; }
+    });
+    return bestSets;
+  }
   if (week === 1) return WEEK1_SEED[`${wid}:${exName}`] || null;
   for (let pw = week - 1; pw >= 1; pw--) {
     const entry = logs[`w${pw}:${wid}`];
@@ -14,23 +25,38 @@ function getPrevSetsFor(wid, exName, week, logs) {
   return null;
 }
 
-// Suggest next-week reps based on progression rule
+function getPrevNotesFor(wid, exName, week, logs, trackGlobal) {
+  if (trackGlobal) {
+    let bestWeek = 0, bestNote = null;
+    Object.entries(logs).forEach(([key, entry]) => {
+      if (!entry?._notes?.[exName]) return;
+      const m = key.match(/^w(\d+):/);
+      if (!m) return;
+      const pw = parseInt(m[1]);
+      if (pw < week && pw > bestWeek) { bestWeek = pw; bestNote = entry._notes[exName]; }
+    });
+    return bestNote;
+  }
+  if (week === 1) return null;
+  for (let pw = week - 1; pw >= 1; pw--) {
+    const entry = logs[`w${pw}:${wid}`];
+    if (entry?._notes?.[exName]) return entry._notes[exName];
+  }
+  return null;
+}
+
 function calcSuggestedReps(exName, prevSets, progRules) {
   const prog = progRules || DEFAULT_PROG;
   const rule = prog[exName] || prog['default'];
   if (!prevSets || !prevSets.length) return null;
-  if (rule.mode === 'weight') {
-    return rule.repTarget || prevSets[0]?.r || null;
-  } else {
-    const maxR = Math.max(...prevSets.map(s => s.r || 0));
-    return maxR >= (rule.repCeiling || 15) ? null : maxR + 1;
-  }
+  if (rule.mode === 'weight') return rule.repTarget || prevSets[0]?.r || null;
+  const maxR = Math.max(...prevSets.map(s => s.r || 0));
+  return maxR >= (rule.repCeiling || 15) ? null : maxR + 1;
 }
 
-// Normalise a stored next-load value — could be legacy number or new { w, r } object
 function parseNextLoad(raw) {
   if (raw === undefined || raw === null) return null;
-  if (typeof raw === 'number') return { w: raw, r: null };
+  if (typeof raw === 'number') return { w: raw, r: null, note: null };
   return raw;
 }
 
@@ -41,13 +67,12 @@ function buildInitialLogData(workout, week, logs, nextLoads, progRules) {
 
   const seeded = {};
   workout.exercises.forEach(ex => {
-    const prev = getPrevSetsFor(workout.id, ex.name, week, logs);
+    const prev = getPrevSetsFor(workout.id, ex.name, week, logs, ex.trackGlobal);
     const suggested = calcSuggestedNext(ex.name, prev, progRules);
     const nlKey = `${key}:${ex.name}`;
     const nl = parseNextLoad(nextLoads[nlKey]);
     const weight = nl?.w ?? suggested;
     const reps = prev ? prev[0]?.r : (isNaN(parseInt(ex.reps)) ? null : parseInt(ex.reps));
-
     if (weight || reps) {
       seeded[ex.name] = Array.from({ length: ex.sets }, () => {
         const set = {};
@@ -73,28 +98,20 @@ export default function ActiveWorkout({ workout, week, logs, setLogs, nextLoads,
     setCompleted(false);
   }, [key]);
 
-  function getPrevSets(exName) {
-    return getPrevSetsFor(workout.id, exName, week, logs);
+  function getPrevSets(exName, trackGlobal) {
+    return getPrevSetsFor(workout.id, exName, week, logs, trackGlobal);
   }
 
-  function getPrevNotes(exName) {
-    if (week === 1) return null;
-    for (let pw = week - 1; pw >= 1; pw--) {
-      const entry = logs[`w${pw}:${workout.id}`];
-      if (entry?._notes?.[exName]) return entry._notes[exName];
-    }
-    return null;
+  function getPrevNotes(exName, trackGlobal) {
+    return getPrevNotesFor(workout.id, exName, week, logs, trackGlobal);
   }
 
   function handleSetUpdate(exName, si, field, val) {
     const updated = { ...logData };
     if (!updated[exName]) updated[exName] = [];
     if (!updated[exName][si]) updated[exName][si] = {};
-    if (val === undefined || val === null || val === '') {
-      delete updated[exName][si][field];
-    } else {
-      updated[exName][si][field] = val;
-    }
+    if (val === undefined || val === null || val === '') delete updated[exName][si][field];
+    else updated[exName][si][field] = val;
     setLogData(updated);
     setLogs(prev => ({ ...prev, [key]: updated }));
   }
@@ -112,9 +129,7 @@ export default function ActiveWorkout({ workout, week, logs, setLogs, nextLoads,
     const src = (logData[exName] || [])[fromIdx] || {};
     const updated = { ...logData };
     if (!updated[exName]) updated[exName] = [];
-    for (let s = fromIdx + 1; s < total; s++) {
-      updated[exName][s] = { ...src };
-    }
+    for (let s = fromIdx + 1; s < total; s++) updated[exName][s] = { ...src };
     setLogData(updated);
     setLogs(prev => ({ ...prev, [key]: updated }));
   }
@@ -155,14 +170,14 @@ export default function ActiveWorkout({ workout, week, logs, setLogs, nextLoads,
       </div>
 
       {workout.exercises.map(ex => {
-        const prev = getPrevSets(ex.name);
+        const prev = getPrevSets(ex.name, ex.trackGlobal);
         const suggested = calcSuggestedNext(ex.name, prev, progRules);
         const suggestedReps = calcSuggestedReps(ex.name, prev, progRules);
         const nlKey = `${key}:${ex.name}`;
         const rawNL = nextLoads[nlKey] !== undefined ? nextLoads[nlKey] : null;
-        const savedNextLoad = rawNL !== null ? parseNextLoad(rawNL) : { w: suggested, r: suggestedReps };
+        const savedNextLoad = rawNL !== null ? parseNextLoad(rawNL) : { w: suggested, r: suggestedReps, note: null };
         const notes = logData._notes?.[ex.name] || '';
-        const prevNotes = getPrevNotes(ex.name);
+        const prevNotes = getPrevNotes(ex.name, ex.trackGlobal);
 
         return (
           <ExerciseCard

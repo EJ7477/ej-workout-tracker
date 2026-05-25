@@ -20,7 +20,6 @@ function PrevDisplay({ prev }) {
   );
 }
 
-// savedNextLoad is now { w, r } or null
 export default function ExerciseCard({
   exercise, prevSets, prevNotes, suggested, suggestedReps,
   savedNextLoad, savedSets, notes,
@@ -28,9 +27,9 @@ export default function ExerciseCard({
 }) {
   const defW = savedNextLoad?.w ?? suggested;
   const defR = prevSets ? prevSets[0]?.r : exercise.reps;
-
   const nextW = savedNextLoad?.w ?? suggested ?? '';
   const nextR = savedNextLoad?.r ?? suggestedReps ?? '';
+  const nextNote = savedNextLoad?.note ?? '';
 
   return (
     <div style={{ border: '1px solid var(--t-border)', borderRadius: 12, padding: '.9rem 1rem', marginBottom: 10, background: 'var(--t-card)' }}>
@@ -49,7 +48,9 @@ export default function ExerciseCard({
 
       {/* Last session */}
       <div style={{ background: 'var(--t-card2)', borderRadius: 8, padding: '.6rem .8rem', marginBottom: 8 }}>
-        <div style={{ fontSize: 10, color: 'var(--t-hint)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 3 }}>Last session</div>
+        <div style={{ fontSize: 10, color: 'var(--t-hint)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 3 }}>
+          Last session{exercise.trackGlobal ? ' · any workout' : ''}
+        </div>
         <PrevDisplay prev={prevSets} />
         {prevNotes && (
           <div style={{ marginTop: 6, fontSize: 12, color: 'var(--t-muted)', fontStyle: 'italic', borderTop: '1px solid var(--t-border)', paddingTop: 5 }}>
@@ -58,18 +59,16 @@ export default function ExerciseCard({
         )}
       </div>
 
-      {/* Next week load — weight + reps target */}
+      {/* Next week target */}
       <div style={{ background: 'rgba(29,158,117,.08)', border: '1px solid rgba(29,158,117,.25)', borderRadius: 8, padding: '8px 10px', marginBottom: 10 }}>
         <div style={{ fontSize: 10, color: 'var(--t-green)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 6 }}>
           Next week target {suggested ? <span style={{ opacity: 0.7 }}>· Auto: {suggested} lbs</span> : null}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 4, flex: 1 }}>
             <input
-              type="number"
-              value={nextW}
-              placeholder={suggested || 'lbs'}
-              onChange={e => onNextLoadChange({ w: e.target.value === '' ? null : parseFloat(e.target.value), r: nextR || null })}
+              type="number" value={nextW} placeholder={suggested || 'lbs'}
+              onChange={e => onNextLoadChange({ w: e.target.value === '' ? null : parseFloat(e.target.value), r: nextR || null, note: nextNote || null })}
               style={{ width: '100%', fontSize: 13, fontWeight: 500 }}
             />
             <span style={{ fontSize: 11, color: 'var(--t-green)', whiteSpace: 'nowrap' }}>lbs</span>
@@ -77,15 +76,23 @@ export default function ExerciseCard({
           <span style={{ fontSize: 13, color: 'var(--t-hint)' }}>×</span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 4, flex: 1 }}>
             <input
-              type="number"
-              value={nextR}
-              placeholder={suggestedReps || exercise.reps}
-              onChange={e => onNextLoadChange({ w: nextW || null, r: e.target.value === '' ? null : parseInt(e.target.value) })}
+              type="number" value={nextR} placeholder={suggestedReps || exercise.reps}
+              onChange={e => onNextLoadChange({ w: nextW || null, r: e.target.value === '' ? null : parseInt(e.target.value), note: nextNote || null })}
               style={{ width: '100%', fontSize: 13, fontWeight: 500 }}
             />
             <span style={{ fontSize: 11, color: 'var(--t-green)', whiteSpace: 'nowrap' }}>reps</span>
           </div>
         </div>
+        <input
+          type="text" value={nextNote}
+          placeholder="Technique note e.g. paused, touch-and-go, close grip…"
+          onChange={e => onNextLoadChange({ w: nextW || null, r: nextR || null, note: e.target.value || null })}
+          style={{
+            width: '100%', fontSize: 12, padding: '5px 8px', boxSizing: 'border-box',
+            background: 'rgba(29,158,117,.06)', border: '1px solid rgba(29,158,117,.2)',
+            borderRadius: 6, color: 'var(--t-text)', outline: 'none',
+          }}
+        />
       </div>
 
       {/* Set grid */}
@@ -97,23 +104,16 @@ export default function ExerciseCard({
         </div>
         {Array.from({ length: exercise.sets }, (_, s) => (
           <SetRow
-            key={s}
-            setIndex={s}
-            setData={savedSets?.[s]}
-            prevSet={prevSets?.[s]}
-            defaultWeight={defW}
-            defaultReps={defR}
-            onUpdate={onSetUpdate}
-            onFillDown={onFillDown}
+            key={s} setIndex={s} setData={savedSets?.[s]} prevSet={prevSets?.[s]}
+            defaultWeight={defW} defaultReps={defR} onUpdate={onSetUpdate} onFillDown={onFillDown}
           />
         ))}
       </div>
 
-      {/* Notes */}
+      {/* Session notes */}
       <div style={{ marginTop: 10 }}>
         <textarea
-          value={notes || ''}
-          onChange={e => onNotesChange(e.target.value)}
+          value={notes || ''} onChange={e => onNotesChange(e.target.value)}
           placeholder="Notes — e.g. paused reps, bounced bar, felt easy, grip tweak…"
           rows={2}
           style={{

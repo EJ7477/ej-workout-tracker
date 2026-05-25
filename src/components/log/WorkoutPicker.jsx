@@ -1,7 +1,8 @@
 import { TagBadge } from '../shared';
 
-export default function WorkoutPicker({ workouts, week, logs, themes, activeThemeId, onSelect, onWeekChange }) {
-  const block = week <= 4 ? 1 : 2;
+export default function WorkoutPicker({ workouts, week, logs, themes, activeThemeId, onSelect, onWeekChange, cycleWeeks }) {
+  const totalWeeks = cycleWeeks || 8;
+  const block = Math.ceil(week / 4);
 
   return (
     <div>
@@ -14,7 +15,9 @@ export default function WorkoutPicker({ workouts, week, logs, themes, activeThem
             onChange={e => onWeekChange(parseInt(e.target.value))}
             style={{ width: 70 }}
           >
-            {[1, 2, 3, 4, 5, 6, 7, 8].map(w => <option key={w} value={w}>{w}</option>)}
+            {Array.from({ length: totalWeeks }, (_, i) => i + 1).map(w => (
+              <option key={w} value={w}>{w}</option>
+            ))}
           </select>
         </div>
       </div>
