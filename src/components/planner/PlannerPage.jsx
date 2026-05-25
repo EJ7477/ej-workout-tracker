@@ -7,7 +7,7 @@ export default function PlannerPage({ workouts, setWorkouts, cycles, setCycles, 
   // --- Cycle helpers ---
   function addCycle() {
     const id = 'cycle' + Date.now();
-    setCycles(prev => [...prev, { id, name: 'New Cycle', weeks: 8 }]);
+    setCycles(prev => [...prev, { id, name: 'New Cycle', weeks: 8, workouts: [] }]);
     setActiveCycleId(id);
   }
 
