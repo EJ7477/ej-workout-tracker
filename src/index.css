@@ -28,6 +28,7 @@
 
   input[type=number],
   input[type=text],
+  textarea,
   select {
     font-family: inherit;
     font-size: 13px;
@@ -36,8 +37,11 @@
     border-radius: 8px;
     padding: 5px 8px;
     color: var(--t-text);
+    -webkit-text-fill-color: var(--t-text);
     width: 100%;
     outline: none;
+    -webkit-appearance: none;
+    appearance: none;
   }
 
   input[type=number] { text-align: center; }

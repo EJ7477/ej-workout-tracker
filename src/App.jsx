@@ -14,12 +14,11 @@ import { DEFAULT_WORKOUTS } from './data/defaultWorkouts';
 import { DEFAULT_PROG } from './data/defaultProgression';
 import { supabase } from './lib/supabase';
 
-const DEFAULT_CYCLES = [{ id: 'default', name: 'PPL Block 1', weeks: 8, workouts: DEFAULT_WORKOUTS }];
+const DEFAULT_CYCLES = [{ id: 'default', name: 'PPL Block 1', weeks: 8, workouts: DEFAULT_WORKOUTS, currentWeek: 1 }];
 
 export default function App() {
   const [session, setSession] = useState(undefined);
   const [activeTab, setActiveTab] = useState('log');
-  const [activeWeek, setActiveWeek] = useState(1);
   const [activeWid, setActiveWid] = useState(null);
 
   const [cycles, setCycles] = useLocalStorage('ej_cycles', DEFAULT_CYCLES);
@@ -32,15 +31,17 @@ export default function App() {
 
   useEffect(() => { initTheme(); }, []);
 
-  // Migrate: if any cycle is missing workouts, seed from old ej_workouts or defaults
+  // Migrate: seed workouts + currentWeek into any cycles that are missing them
   useEffect(() => {
     setCycles(prev => {
-      if (prev.every(c => c.workouts)) return prev; // already migrated
+      const needsMigration = prev.some(c => !c.workouts || c.currentWeek === undefined);
+      if (!needsMigration) return prev;
       let legacy;
       try { legacy = JSON.parse(localStorage.getItem('ej_workouts') || 'null'); } catch {}
       return prev.map((c, i) => ({
         ...c,
         workouts: c.workouts || (i === 0 ? (legacy || DEFAULT_WORKOUTS) : []),
+        currentWeek: c.currentWeek ?? 1,
       }));
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -63,12 +64,16 @@ export default function App() {
 
   if (supabase && !session) return <LoginPage />;
 
-  const activeCycle = cycles.find(c => c.id === activeCycleId) || cycles[0] || { weeks: 8, workouts: [] };
+  const activeCycle = cycles.find(c => c.id === activeCycleId) || cycles[0] || { weeks: 8, workouts: [], currentWeek: 1 };
   const workouts = activeCycle.workouts || [];
+  const activeWeek = activeCycle.currentWeek || 1;
   const block = Math.ceil(activeWeek / 4);
   const activeWorkout = activeWid ? workouts.find(w => w.id === activeWid) : null;
 
-  // setWorkouts writes into the active cycle's workouts array
+  function setActiveWeek(w) {
+    setCycles(prev => prev.map(c => c.id === activeCycle.id ? { ...c, currentWeek: w } : c));
+  }
+
   function setWorkouts(updater) {
     setCycles(prev => prev.map(c => {
       if (c.id !== activeCycle.id) return c;
@@ -77,11 +82,14 @@ export default function App() {
     }));
   }
 
-  // Switching cycles resets week + selected workout
   function handleSelectCycle(id) {
     setActiveCycleId(id);
     setActiveWid(null);
-    setActiveWeek(1);
+  }
+
+  function handleSkipWorkout(wid) {
+    const key = `w${activeWeek}:${wid}`;
+    setLogs(prev => ({ ...prev, [key]: { ...(prev[key] || {}), _completed: Date.now(), _skipped: true } }));
   }
 
   function handleSignOut() {
@@ -130,6 +138,7 @@ export default function App() {
             activeThemeId={activeThemeId}
             onSelect={setActiveWid}
             onWeekChange={setActiveWeek}
+            onSkipWorkout={handleSkipWorkout}
             cycleWeeks={activeCycle.weeks}
           />
         )

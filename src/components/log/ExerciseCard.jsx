@@ -22,8 +22,8 @@ function PrevDisplay({ prev }) {
 
 export default function ExerciseCard({
   exercise, prevSets, prevNotes, suggested, suggestedReps,
-  savedNextLoad, savedSets, notes,
-  onSetUpdate, onFillDown, onNextLoadChange, onNotesChange,
+  savedNextLoad, savedSets, notes, skipped,
+  onSetUpdate, onFillDown, onNextLoadChange, onNotesChange, onSkipToggle,
 }) {
   const defW = savedNextLoad?.w ?? suggested;
   const defR = prevSets ? prevSets[0]?.r : exercise.reps;
@@ -32,19 +32,37 @@ export default function ExerciseCard({
   const nextNote = savedNextLoad?.note ?? '';
 
   return (
-    <div style={{ border: '1px solid var(--t-border)', borderRadius: 12, padding: '.9rem 1rem', marginBottom: 10, background: 'var(--t-card)' }}>
+    <div style={{ border: `1px solid ${skipped ? 'var(--t-border)' : 'var(--t-border)'}`, borderRadius: 12, padding: '.9rem 1rem', marginBottom: 10, background: 'var(--t-card)', opacity: skipped ? 0.6 : 1 }}>
 
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: skipped ? 0 : 8 }}>
         <div style={{ flex: 1, marginRight: 8 }}>
           <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--t-text)', marginBottom: 2 }}>{exercise.name}</div>
-          {exercise.cue && <div style={{ fontSize: 12, color: 'var(--t-muted)' }}>{exercise.cue}</div>}
+          {!skipped && exercise.cue && <div style={{ fontSize: 12, color: 'var(--t-muted)' }}>{exercise.cue}</div>}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 12, color: 'var(--t-muted)', whiteSpace: 'nowrap' }}>{exercise.sets} × {exercise.reps}</span>
-          <MiniMuscleSnap exerciseName={exercise.name} />
+          {!skipped && <span style={{ fontSize: 12, color: 'var(--t-muted)', whiteSpace: 'nowrap' }}>{exercise.sets} × {exercise.reps}</span>}
+          {!skipped && <MiniMuscleSnap exerciseName={exercise.name} />}
+          <button
+            onClick={() => onSkipToggle(!skipped)}
+            style={{
+              fontSize: 11, padding: '3px 10px', borderRadius: 6, cursor: 'pointer',
+              background: skipped ? 'rgba(226,75,74,.15)' : 'var(--t-card2)',
+              border: `1px solid ${skipped ? 'rgba(226,75,74,.4)' : 'var(--t-border2)'}`,
+              color: skipped ? '#E24B4A' : 'var(--t-muted)',
+            }}
+          >
+            {skipped ? 'Skipped' : 'Skip'}
+          </button>
         </div>
       </div>
+
+      {skipped && (
+        <div style={{ fontSize: 12, color: 'var(--t-hint)', marginTop: 6 }}>Exercise skipped — tap "Skipped" to restore</div>
+      )}
+
+      {/* Exercise body — hidden when skipped */}
+      {!skipped && <div>
 
       {/* Last session */}
       <div style={{ background: 'var(--t-card2)', borderRadius: 8, padding: '.6rem .8rem', marginBottom: 8 }}>
@@ -126,6 +144,7 @@ export default function ExerciseCard({
           onBlur={e => e.target.style.borderColor = 'var(--t-border)'}
         />
       </div>
+      </div>}
     </div>
   );
 }

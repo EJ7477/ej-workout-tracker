@@ -69,10 +69,13 @@ function buildInitialLogData(workout, week, logs, nextLoads, progRules) {
   workout.exercises.forEach(ex => {
     const prev = getPrevSetsFor(workout.id, ex.name, week, logs, ex.trackGlobal);
     const suggested = calcSuggestedNext(ex.name, prev, progRules);
-    const nlKey = `${key}:${ex.name}`;
-    const nl = parseNextLoad(nextLoads[nlKey]);
+
+    // Next-load target was saved in the PREVIOUS week — use w{week-1} key
+    const prevNlKey = week > 1 ? `w${week - 1}:${workout.id}:${ex.name}` : null;
+    const nl = prevNlKey ? parseNextLoad(nextLoads[prevNlKey]) : null;
     const weight = nl?.w ?? suggested;
-    const reps = prev ? prev[0]?.r : (isNaN(parseInt(ex.reps)) ? null : parseInt(ex.reps));
+    const reps = nl?.r ?? (prev ? prev[0]?.r : (isNaN(parseInt(ex.reps)) ? null : parseInt(ex.reps)));
+
     if (weight || reps) {
       seeded[ex.name] = Array.from({ length: ex.sets }, () => {
         const set = {};
@@ -139,11 +142,27 @@ export default function ActiveWorkout({ workout, week, logs, setLogs, nextLoads,
     setNextLoads(prev => ({ ...prev, [nlKey]: val }));
   }
 
-  function handleComplete() {
-    const ts = Date.now();
-    setLogs(prev => ({ ...prev, [key]: { ...(prev[key] || logData), _completed: ts } }));
+  function handleSkipExercise(exName, skip) {
+    const updated = { ...logData };
+    const skipped = new Set(updated._skippedExercises || []);
+    if (skip) skipped.add(exName); else skipped.delete(exName);
+    updated._skippedExercises = [...skipped];
+    setLogData(updated);
+    setLogs(prev => ({ ...prev, [key]: updated }));
+  }
+
+  function handleSkipWorkout() {
+    if (!confirm('Skip this entire workout?')) return;
+    setLogs(prev => ({ ...prev, [key]: { ...(prev[key] || logData), _completed: Date.now(), _skipped: true } }));
     setCompleted(true);
   }
+
+  function handleComplete() {
+    setLogs(prev => ({ ...prev, [key]: { ...(prev[key] || logData), _completed: Date.now() } }));
+    setCompleted(true);
+  }
+
+  const skippedSet = new Set(logData._skippedExercises || []);
 
   if (completed) {
     return (
@@ -166,7 +185,10 @@ export default function ActiveWorkout({ workout, week, logs, setLogs, nextLoads,
           </div>
           <p style={{ fontSize: 13, color: 'var(--t-muted)' }}>Week {week} · {workout.days || ''}</p>
         </div>
-        <Btn size="sm" onClick={onBack}>← Back</Btn>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <Btn size="sm" variant="danger" onClick={handleSkipWorkout}>Skip workout</Btn>
+          <Btn size="sm" onClick={onBack}>← Back</Btn>
+        </div>
       </div>
 
       {workout.exercises.map(ex => {
@@ -178,6 +200,7 @@ export default function ActiveWorkout({ workout, week, logs, setLogs, nextLoads,
         const savedNextLoad = rawNL !== null ? parseNextLoad(rawNL) : { w: suggested, r: suggestedReps, note: null };
         const notes = logData._notes?.[ex.name] || '';
         const prevNotes = getPrevNotes(ex.name, ex.trackGlobal);
+        const isSkipped = skippedSet.has(ex.name);
 
         return (
           <ExerciseCard
@@ -190,10 +213,12 @@ export default function ActiveWorkout({ workout, week, logs, setLogs, nextLoads,
             savedNextLoad={savedNextLoad}
             savedSets={logData[ex.name] || []}
             notes={notes || ''}
+            skipped={isSkipped}
             onSetUpdate={(si, field, val) => handleSetUpdate(ex.name, si, field, val)}
             onFillDown={(fromIdx) => handleFillDown(ex.name, fromIdx, ex.sets)}
             onNextLoadChange={(val) => handleNextLoadChange(ex.name, val)}
             onNotesChange={(text) => handleNotes(ex.name, text)}
+            onSkipToggle={(skip) => handleSkipExercise(ex.name, skip)}
           />
         );
       })}
