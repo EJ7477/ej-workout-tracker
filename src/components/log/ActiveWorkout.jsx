@@ -7,13 +7,22 @@ import { WEEK1_SEED } from '../../data/week1Seed';
 
 function getPrevSetsFor(wid, exName, week, logs, trackGlobal) {
   if (trackGlobal) {
-    let bestWeek = 0, bestSets = null;
+    // Include same-week OTHER workouts (e.g. Push A on Monday when logging Push B on Thursday)
+    let bestWeek = -1, bestTs = 0, bestSets = null;
     Object.entries(logs).forEach(([key, entry]) => {
       if (!entry || !entry[exName]) return;
-      const m = key.match(/^w(\d+):/);
+      const m = key.match(/^w(\d+):(.+)$/);
       if (!m) return;
       const pw = parseInt(m[1]);
-      if (pw < week && pw > bestWeek) { bestWeek = pw; bestSets = entry[exName]; }
+      const kwid = m[2];
+      // Skip the current session itself
+      if (pw === week && kwid === wid) return;
+      // Only consider this week or earlier
+      if (pw > week) return;
+      const ts = entry._completed || 0;
+      if (pw > bestWeek || (pw === bestWeek && ts > bestTs)) {
+        bestWeek = pw; bestTs = ts; bestSets = entry[exName];
+      }
     });
     return bestSets;
   }
@@ -27,13 +36,19 @@ function getPrevSetsFor(wid, exName, week, logs, trackGlobal) {
 
 function getPrevNotesFor(wid, exName, week, logs, trackGlobal) {
   if (trackGlobal) {
-    let bestWeek = 0, bestNote = null;
+    let bestWeek = -1, bestTs = 0, bestNote = null;
     Object.entries(logs).forEach(([key, entry]) => {
       if (!entry?._notes?.[exName]) return;
-      const m = key.match(/^w(\d+):/);
+      const m = key.match(/^w(\d+):(.+)$/);
       if (!m) return;
       const pw = parseInt(m[1]);
-      if (pw < week && pw > bestWeek) { bestWeek = pw; bestNote = entry._notes[exName]; }
+      const kwid = m[2];
+      if (pw === week && kwid === wid) return;
+      if (pw > week) return;
+      const ts = entry._completed || 0;
+      if (pw > bestWeek || (pw === bestWeek && ts > bestTs)) {
+        bestWeek = pw; bestTs = ts; bestNote = entry._notes[exName];
+      }
     });
     return bestNote;
   }
@@ -60,6 +75,32 @@ function parseNextLoad(raw) {
   return raw;
 }
 
+function getBestNextLoadFor(wid, exName, week, nextLoads, logs, trackGlobal) {
+  if (!trackGlobal) {
+    // Non-global: look at same workout, previous week only
+    const prevNlKey = week > 1 ? `w${week - 1}:${wid}:${exName}` : null;
+    return prevNlKey ? parseNextLoad(nextLoads[prevNlKey]) : null;
+  }
+  // Global: search all workouts, prefer most recently completed within same week, then previous weeks
+  let bestWeek = -1, bestTs = 0, bestNl = null;
+  Object.entries(nextLoads).forEach(([key, val]) => {
+    const m = key.match(/^w(\d+):([^:]+):(.+)$/);
+    if (!m) return;
+    const pw = parseInt(m[1]);
+    const kwid = m[2];
+    const kex = m[3];
+    if (kex !== exName) return;
+    if (pw === week && kwid === wid) return; // skip current session's own key
+    if (pw > week) return;
+    const logEntry = logs[`w${pw}:${kwid}`];
+    const ts = logEntry?._completed || 0;
+    if (pw > bestWeek || (pw === bestWeek && ts > bestTs)) {
+      bestWeek = pw; bestTs = ts; bestNl = parseNextLoad(val);
+    }
+  });
+  return bestNl;
+}
+
 function buildInitialLogData(workout, week, logs, nextLoads, progRules) {
   const key = `w${week}:${workout.id}`;
   const existing = logs[key];
@@ -70,9 +111,8 @@ function buildInitialLogData(workout, week, logs, nextLoads, progRules) {
     const prev = getPrevSetsFor(workout.id, ex.name, week, logs, ex.trackGlobal);
     const suggested = calcSuggestedNext(ex.name, prev, progRules);
 
-    // Next-load target was saved in the PREVIOUS week — use w{week-1} key
-    const prevNlKey = week > 1 ? `w${week - 1}:${workout.id}:${ex.name}` : null;
-    const nl = prevNlKey ? parseNextLoad(nextLoads[prevNlKey]) : null;
+    // Find best next-load target — for global exercises, also check same-week other workouts
+    const nl = getBestNextLoadFor(workout.id, ex.name, week, nextLoads, logs, ex.trackGlobal);
     const weight = nl?.w ?? suggested;
     const reps = nl?.r ?? (prev ? prev[0]?.r : (isNaN(parseInt(ex.reps)) ? null : parseInt(ex.reps)));
 

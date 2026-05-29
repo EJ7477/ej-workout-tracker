@@ -80,7 +80,7 @@ export default function ExerciseCard({
       {/* Next week target */}
       <div style={{ background: 'rgba(29,158,117,.08)', border: '1px solid rgba(29,158,117,.25)', borderRadius: 8, padding: '8px 10px', marginBottom: 10 }}>
         <div style={{ fontSize: 10, color: 'var(--t-green)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 6 }}>
-          Next week target {suggested ? <span style={{ opacity: 0.7 }}>· Auto: {suggested} lbs</span> : null}
+          {exercise.trackGlobal ? 'Next session target' : 'Next week target'} {suggested ? <span style={{ opacity: 0.7 }}>· Auto: {suggested} lbs</span> : null}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 4, flex: 1 }}>
